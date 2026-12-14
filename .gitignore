@@ -1,0 +1,19 @@
+# build trees (CMake, Igor) and local scratch
+/build/
+**/out/
+**/output/
+*.user
+.vs/
+# downloaded by tools/fetch_sdcpp.sh
+**/third_party/sdcpp/
+**/third_party/ggml/
+**/third_party/vulkan-headers/
+**/third_party/spirv-headers/
+# models are the game's own files: gigabytes, each with its own licence
+*.gguf
+*.safetensors
+*.ckpt
+__pycache__/
+
+# over GitHub's 100 MB limit: build it on a Mac (see README)
+source/GMStableDiffusion_gml/extensions/GMStableDiffusion/libGMStableDiffusion.dylib

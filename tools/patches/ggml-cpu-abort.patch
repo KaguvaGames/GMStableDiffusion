@@ -1,0 +1,16 @@
+Every CPU backend starts with this abort callback, so a job can be stopped in the middle of a step, not only after it.
+--- a/src/ggml-cpu/ggml-cpu.cpp
++++ b/src/ggml-cpu/ggml-cpu.cpp
+@@ -215,3 +215,6 @@
+ 
++extern "C" { extern ggml_abort_callback ggml_cpu_default_abort_callback; }
++ggml_abort_callback ggml_cpu_default_abort_callback = NULL;
++
+ ggml_backend_t ggml_backend_cpu_init(void) {
+     // initialize CPU backend now to avoid slowing the first graph computation
+@@ -230,4 +233,4 @@
+     ctx->work_size           = 0;
+-    ctx->abort_callback      = NULL;
++    ctx->abort_callback      = ggml_cpu_default_abort_callback;
+     ctx->abort_callback_data = NULL;
+ 

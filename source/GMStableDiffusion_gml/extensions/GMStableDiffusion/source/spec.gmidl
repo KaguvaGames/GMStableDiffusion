@@ -1,0 +1,445 @@
+[gml_api]
+module GMStableDiffusion;
+
+// GMStableDiffusion: images made on the player's own machine with stable-diffusion.cpp. No server, no account, no Python.
+//
+//   Create:  model = sd_model_load("sdxs-512-q8.gguf", undefined, function(_event) { ready = _event.success; });
+//   Later:   var _o = new SDImageOptions();
+//            _o.prompt = "a small red potion, game icon";
+//            _o.steps = 1; _o.cfg_scale = 1;                       // what this model wants: see docs/MODELS.md
+//            job = sd_generate(model, _o, function(_result)
+//            {
+//                if (_result.success) sprite = sd_image_to_sprite(_result.images[0], true);
+//            });
+//   CleanUp: sd_model_free(model);
+//
+// The game brings the model: a .gguf, .safetensors or .ckpt file. Read docs/MODELS.md before shipping one: each has its
+// own licence.
+//
+// Everything slow runs on one worker thread, one job after the other. The game keeps drawing.
+// Handles (models, jobs, images) are integers > 0. Functions that create something return the handle or a negative
+// SDError; functions that change something return a SDError (Ok = 0). sd_last_error() explains the last failure.
+// Every callback is called exactly once, on the game thread, at the start of a later frame (on_progress: many times).
+// Memory is in megabytes (1 MB = 1048576 bytes).
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+enum SDError : int32
+{
+    Ok = 0,
+    InvalidHandle = -1,        // no such model / job / image (never created, or freed)
+    InvalidArgument = -2,      // a bad value: the message names it
+    NotFound = -3,             // no such file
+    LoadFailed = -4,           // not a model file, damaged, or parts are missing (a text encoder or VAE in another file)
+    OutOfMemory = -5,          // it does not fit: the message says how much is needed and how much is free
+    GenerationFailed = -6,
+    Cancelled = -7,            // sd_job_cancel, sd_model_free or sd_shutdown
+    NotReady = -8,             // the model could not be loaded
+    BufferTooSmall = -9,
+    UnsupportedModel = -10,    // a model that makes no images (video, upscalers)
+    UnsupportedCpu = -11,      // the processor has no AVX2 / FMA / F16C (most PCs from before 2013)
+    Unsupported = -12,         // not on this platform (every call on HTML5)
+    DeviceNotFound = -13       // no graphics device of that name
+}
+
+[global, bind = typed_gml]
+enum SDModelState : int32
+{
+    None = 0,                  // not a model
+    Loading = 1,
+    Ready = 2,
+    Failed = 3                 // free it and try again
+}
+
+[global, bind = typed_gml]
+enum SDJobState : int32
+{
+    None = 0,                  // not a job, or it is over
+    Queued = 1,
+    Running = 2
+}
+
+// Pictures of the unfinished image in SDProgress
+[global, bind = typed_gml]
+enum SDPreview : int32
+{
+    None = 0,
+    Fast = 1,                  // rough colours at 1/8 of the size. Costs nothing
+    TinyDecoder = 2            // close to the final picture at full size. Needs SDModelOptions.tiny_decoder_path
+}
+
+[global, bind = typed_gml]
+enum SDDeviceType : int32
+{
+    Cpu = 0,
+    Gpu = 1,                   // a graphics card with its own memory
+    IntegratedGpu = 2          // shares the computer's memory
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Structs
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global]
+class `[[SDDevice]]` prototype Object
+{
+    [field] property name : string { get; set; }             // for SDModelOptions.device: "CPU", "Vulkan0", "MTL0"
+    [field] property description : string { get; set; }      // "NVIDIA GeForce RTX 4060"
+    [field, type_hint = `SDDeviceType`]
+    property type : gmval { get; set; }
+    [field] property memory_total : real { get; set; }       // MB, 0 = unknown
+    [field] property memory_free : real { get; set; }        // MB
+}
+
+[global]
+class `[[SDDevicesResult]]` prototype Object
+{
+    [field] property success : bool { get; set; }
+    [field] property error : int32 { get; set; }             // SDError
+    [field] property message : string { get; set; }
+    [field, type_hint = `SDDevice[]`]
+    property devices : gmval { get; set; }
+}
+
+[global]
+class `[[SDMemory]]` prototype Object
+{
+    [field] property total : real { get; set; }              // the computer's memory, MB
+    [field] property available : real { get; set; }          // what can be used without swapping, MB
+    [field] property game : real { get; set; }               // what this game uses, MB
+}
+
+// sd_model_load options: every field is optional
+[global]
+class `[[SDModelOptions]]` prototype Object
+{
+    // "auto" (default): a graphics card, else the integrated graphics, else the processor. "cpu", or a name from
+    // sd_get_devices
+    [field, type_hint = `string?`]
+    property device : gmval { get; set; }
+    [field, type_hint = `int32?`]
+    property threads : gmval { get; set; }                   // default: physical cores - 1, so one stays with the game
+    [field, type_hint = `real?`]
+    property max_vram : gmval { get; set; }                  // MB of graphics memory it may use, default: what is free, less a quarter of the card (at most 1536)
+    [field, type_hint = `real?`]
+    property max_ram : gmval { get; set; }                   // MB of the computer's memory for the model, default: no limit
+    // true: the model waits in the computer's memory and goes to the graphics card part by part. For models that are
+    // too large for the card; a little slower. Default false (what does not fit is moved by itself)
+    [field, type_hint = `bool?`]
+    property keep_in_ram : gmval { get; set; }
+    // true (default): checks the free memory first and fails with OutOfMemory when the model can not fit
+    [field, type_hint = `bool?`]
+    property check_memory : gmval { get; set; }
+    // true (default): makes one tiny image before saying it is ready, so a damaged file or too little memory shows at
+    // once and the first real image has no extra wait. false: only looks at the file; the weights load with the first image
+    [field, type_hint = `bool?`]
+    property warm_up : gmval { get; set; }
+    [field, type_hint = `bool?`]
+    property flash_attention : gmval { get; set; }           // default: chosen for the device. Saves memory
+
+    // Parts that come as separate files (SDXL, SD3, Flux, Z-Image...). Same path rules as the model
+    [field, type_hint = `string?`]
+    property diffusion_path : gmval { get; set; }            // with this one, the path of sd_model_load may be ""
+    [field, type_hint = `string?`]
+    property vae_path : gmval { get; set; }
+    [field, type_hint = `string?`]
+    property clip_l_path : gmval { get; set; }
+    [field, type_hint = `string?`]
+    property clip_g_path : gmval { get; set; }
+    [field, type_hint = `string?`]
+    property t5xxl_path : gmval { get; set; }
+    [field, type_hint = `string?`]
+    property llm_path : gmval { get; set; }
+    [field, type_hint = `string?`]
+    property tiny_decoder_path : gmval { get; set; }         // TAESD: small and fast, used instead of the VAE
+    [field, type_hint = `bool?`]
+    property tiny_decoder_preview_only : gmval { get; set; } // true: TAESD draws the previews, the VAE the final image
+    [field, type_hint = `string?`]
+    property controlnet_path : gmval { get; set; }           // SD 1.5 ControlNet: see SDImageOptions.control_image
+}
+
+[global]
+class `[[SDModelInfo]]` prototype Object
+{
+    [field] property path : string { get; set; }
+    [field] property family : string { get; set; }           // "SD 1.x", "SDXL"...
+    [field] property device : string { get; set; }           // where it runs: "Vulkan0", "MTL0", "CPU"
+    [field] property device_description : string { get; set; }
+    [field] property threads : int32 { get; set; }
+    [field] property file_size : real { get; set; }          // all its files, MB
+    [field] property load_seconds : real { get; set; }
+    [field] property has_tiny_decoder : bool { get; set; }
+    [field] property has_controlnet : bool { get; set; }
+}
+
+[global]
+class `[[SDModelEvent]]` prototype Object
+{
+    [field] property success : bool { get; set; }
+    [field] property error : int32 { get; set; }             // SDError
+    [field] property message : string { get; set; }
+    [field] property model : int32 { get; set; }
+    [field, type_hint = `SDModelInfo?`]
+    property info : gmval { get; set; }                      // undefined when it failed
+}
+
+[global]
+class `[[SDLora]]` prototype Object
+{
+    [field] property path : string { get; set; }
+    [field] property strength : real { get; set; }           // 1 = as trained, 0 = nothing
+}
+
+// sd_generate options: only prompt is needed
+[global]
+class `[[SDImageOptions]]` prototype Object
+{
+    [field, type_hint = `string?`]
+    property prompt : gmval { get; set; }
+    [field, type_hint = `string?`]
+    property negative_prompt : gmval { get; set; }           // what should not be in it. Does nothing at cfg_scale 1
+    [field, type_hint = `int32?`]
+    property width : gmval { get; set; }                     // default 512; a multiple of 64
+    [field, type_hint = `int32?`]
+    property height : gmval { get; set; }
+    [field, type_hint = `int32?`]
+    property steps : gmval { get; set; }                     // default: the model's (usually 20). Turbo models: 1 .. 4
+    [field, type_hint = `real?`]
+    property cfg_scale : gmval { get; set; }                 // how closely it follows the prompt, default: the model's (7)
+    [field, type_hint = `real?`]
+    property distilled_guidance : gmval { get; set; }        // Flux models
+    // "auto" (default), "euler", "euler_a", "heun", "dpm2", "dpm++2s_a", "dpm++2m", "dpm++2mv2", "lcm", "ddim_trailing"...
+    [field, type_hint = `string?`]
+    property sampler : gmval { get; set; }
+    // "auto" (default), "discrete", "karras", "exponential", "ays", "sgm_uniform", "simple"...
+    [field, type_hint = `string?`]
+    property scheduler : gmval { get; set; }
+    // 0 or more: the same seed, options, model and device give the same image. Negative or undefined: a random one
+    [field, type_hint = `int64?`]
+    property seed : gmval { get; set; }
+    [field, type_hint = `int32?`]
+    property count : gmval { get; set; }                     // images one after the other with seed, seed + 1..., 1 .. 64
+    [field, type_hint = `int32?`]
+    property clip_skip : gmval { get; set; }
+
+    // Start from a picture instead of noise (an image handle; it is copied, so it can be freed at once)
+    [field, type_hint = `int32?`]
+    property init_image : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property strength : gmval { get; set; }                  // 0 keeps init_image, 1 ignores it. Default 0.75
+    // Inpainting: white is painted anew, black keeps init_image
+    [field, type_hint = `int32?`]
+    property mask_image : gmval { get; set; }
+
+    // ControlNet (SDModelOptions.controlnet_path): the picture that guides the shapes
+    [field, type_hint = `int32?`]
+    property control_image : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property control_strength : gmval { get; set; }          // default 0.9
+
+    [field, type_hint = `SDLora[]?`]
+    property loras : gmval { get; set; }
+
+    // Edges that fit together: textures and backgrounds that repeat
+    [field, type_hint = `bool?`]
+    property tile_x : gmval { get; set; }
+    [field, type_hint = `bool?`]
+    property tile_y : gmval { get; set; }
+
+    // Turns the finished picture into pixels in pieces: less memory, a little slower
+    [field, type_hint = `bool?`]
+    property tiled_decoding : gmval { get; set; }
+
+    [field, type_hint = `SDPreview?`]
+    property preview : gmval { get; set; }                   // default None
+    [field, type_hint = `int32?`]
+    property preview_interval : gmval { get; set; }          // a picture every that many steps, default 1
+}
+
+// What a job is doing: on_progress and sd_job_get_progress
+[global]
+class `[[SDProgress]]` prototype Object
+{
+    [field] property job : int32 { get; set; }
+    [field] property stage : string { get; set; }            // "queued", "loading", "working", "sampling", "decoding"
+    [field] property step : int32 { get; set; }              // of the current image
+    [field] property steps : int32 { get; set; }
+    [field] property image_index : int32 { get; set; }       // 0 .. count - 1
+    [field] property image_count : int32 { get; set; }
+    [field] property progress : real { get; set; }           // 0 .. 1, the whole job
+    [field] property seconds : real { get; set; }            // since it started
+    [field] property step_seconds : real { get; set; }       // the last step
+    // The latest preview, for sd_job_read_preview. serial counts up with every new one, 0 = none yet
+    [field] property preview_serial : int32 { get; set; }
+    [field] property preview_width : int32 { get; set; }
+    [field] property preview_height : int32 { get; set; }
+}
+
+[global]
+class `[[SDResult]]` prototype Object
+{
+    [field] property success : bool { get; set; }
+    [field] property error : int32 { get; set; }             // SDError; Cancelled when it was stopped
+    [field] property message : string { get; set; }
+    [field] property job : int32 { get; set; }
+    [field, type_hint = `int32[]`]
+    property images : gmval { get; set; }                    // image handles: yours, free them with sd_image_free
+    [field] property seed : int64 { get; set; }              // of the first image: use it to make the same one again
+    [field] property width : int32 { get; set; }
+    [field] property height : int32 { get; set; }
+    [field] property seconds : real { get; set; }            // the whole job
+    [field] property sampling_seconds : real { get; set; }   // only the steps
+}
+
+[global]
+class `[[SDImageStats]]` prototype Object
+{
+    [field] property mean_r : real { get; set; }             // 0 .. 255
+    [field] property mean_g : real { get; set; }
+    [field] property mean_b : real { get; set; }
+    [field] property mean_a : real { get; set; }
+    [field] property deviation : real { get; set; }          // of the brightness: 0 = one flat colour
+    [field] property detail : real { get; set; }             // mean difference between neighbours: noise is high
+    [field] property checksum : int64 { get; set; }          // CRC-32 of the pixels
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// General
+// ---------------------------------------------------------------------------------------------------------------------
+
+// false on HTML5 and on processors without AVX2
+[global, bind = typed_gml]
+function sd_is_supported() : bool;
+
+// "GMStableDiffusion 1.0.0 (stable-diffusion.cpp 86b6201, windows, Vulkan)"
+[global, bind = typed_gml]
+function sd_get_version() : string;
+
+// Why the last call returned an error
+[global, bind = typed_gml]
+function sd_last_error() : string;
+
+// Lists the graphics devices and the processor. Starting the graphics driver takes a moment, so it runs on the worker:
+// callback(SDDevicesResult)
+[global, bind = typed_gml]
+function sd_get_devices(callback : func) : int32;
+
+[global, bind = typed_gml, type_hint = `SDMemory`]
+function sd_get_memory() : gmval;
+
+// Messages of the library for the log: callback(level, text), level 0 debug, 1 info, 2 warning, 3 error. At least
+// `level` and up; a negative level stops it. They arrive a frame later, in order
+[global, bind = typed_gml]
+function sd_set_log_callback(level : int32, [type_hint = `func?`] callback : gmval) : int32;
+
+// Where relative paths are looked for: the save folder, then the included files. GMStableDiffusion_Tools calls it
+[global, bind = typed_gml]
+function sd_set_folders(save_folder : string, included_folder : string) : int32;
+
+// Cancels everything and frees all models and images. Runs by itself when the game ends
+[global, bind = typed_gml]
+function sd_shutdown() : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Models
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Loads a model on the worker. Returns its handle at once; callback(SDModelEvent) says when it is ready or why not.
+// options may be undefined
+[global, bind = typed_gml]
+function sd_model_load(path : string, [type_hint = `SDModelOptions?`] options : gmval, callback : func) : int32;
+
+// Cancels its jobs and gives the memory back (a moment later, on the worker)
+[global, bind = typed_gml]
+function sd_model_free(model : int32) : int32;
+
+[global, bind = typed_gml]
+function sd_model_get_state(model : int32) : int32;
+
+// undefined until it is ready
+[global, bind = typed_gml, type_hint = `SDModelInfo?`]
+function sd_model_get_info(model : int32) : gmval;
+
+// Gives the memory back but keeps the model: the next image loads it again. For the time the game needs the graphics
+// card for itself. Runs after the jobs that are already waiting
+[global, bind = typed_gml]
+function sd_model_unload_weights(model : int32) : int32;
+
+// A guess of the memory an image of that size needs with this model file, in MB, from the size of the file and measured
+// values (docs/MEMORY.md). 0 = no such file
+[global, bind = typed_gml]
+function sd_estimate_memory(path : string, width : int32, height : int32) : real;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Making images
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Queues a job and returns its handle. The model may still be loading: the job waits for it. on_done(SDResult) is called exactly once, also after an error or sd_job_cancel.
+// on_progress(SDProgress) is called after every step; leave it out when it is not needed
+[global, bind = typed_gml]
+function sd_generate(model : int32, [type_hint = `SDImageOptions`] options : gmval, on_done : func, [type_hint = `func?`] on_progress : gmval) : int32;
+
+// Stops a job: at the latest when the current step is done. on_done gets Cancelled
+[global, bind = typed_gml]
+function sd_job_cancel(job : int32) : int32;
+
+[global, bind = typed_gml]
+function sd_job_get_state(job : int32) : int32;
+
+// undefined when the job is over
+[global, bind = typed_gml, type_hint = `SDProgress?`]
+function sd_job_get_progress(job : int32) : gmval;
+
+// The latest preview as RGBA bytes (preview_width * preview_height * 4). Returns the bytes written
+[global, bind = typed_gml]
+function sd_job_read_preview(job : int32, [type_hint = buffer] buffer, offset : int32, swap_red_blue : bool) : int32;
+
+// Jobs that are waiting or running
+[global, bind = typed_gml]
+function sd_get_job_count() : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Images: RGBA, 8 bits a channel, in the computer's memory. GMStableDiffusion_Tools turns them into sprites and surfaces
+// swap_red_blue: the bytes in the buffer are blue, green, red, alpha, as surfaces have them on some platforms
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Copies width * height * 4 bytes (red, green, blue, alpha) out of a buffer. Returns the image or a SDError
+[global, bind = typed_gml]
+function sd_image_create([type_hint = buffer] buffer, offset : int32, width : int32, height : int32, swap_red_blue : bool) : int32;
+
+[global, bind = typed_gml]
+function sd_image_free(image : int32) : int32;
+
+// 0 = no such image
+[global, bind = typed_gml]
+function sd_image_get_width(image : int32) : int32;
+
+[global, bind = typed_gml]
+function sd_image_get_height(image : int32) : int32;
+
+// Returns the bytes written
+[global, bind = typed_gml]
+function sd_image_read(image : int32, [type_hint = buffer] buffer, offset : int32, swap_red_blue : bool) : int32;
+
+// A new image of another size
+[global, bind = typed_gml]
+function sd_image_resize(image : int32, width : int32, height : int32) : int32;
+
+// Makes the plain background around an object transparent: everything that is connected to the edge of the picture and
+// within tolerance (0 .. 255, try 40) of the colour there. Changes the image; returns how many pixels are now clear
+[global, bind = typed_gml]
+function sd_image_remove_background(image : int32, tolerance : real) : int32;
+
+// Writes a PNG. Relative paths go to the save folder
+[global, bind = typed_gml]
+function sd_image_save(image : int32, path : string) : int32;
+
+[global, bind = typed_gml, type_hint = `SDImageStats?`]
+function sd_image_get_stats(image : int32) : gmval;
+
+// Images that have not been freed: look here for leaks
+[global, bind = typed_gml]
+function sd_get_image_count() : int32;

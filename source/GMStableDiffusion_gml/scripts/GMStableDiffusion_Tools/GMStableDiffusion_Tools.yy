@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"GMStableDiffusion_Tools",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"GMStableDiffusion_Tools",
+  "parent":{"name":"GMStableDiffusion","path":"folders/GMStableDiffusion.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

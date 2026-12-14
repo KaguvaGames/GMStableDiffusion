@@ -1,0 +1,33 @@
+// GMStableDiffusion does not run in a browser: every call says so. Written by tools/patch_after_extgen.py
+function __EXT_NATIVE__sd_is_supported() { return 0; }
+function __EXT_NATIVE__sd_get_version() { return ""; }
+function __EXT_NATIVE__sd_last_error() { return "HTML5 is not supported by GMStableDiffusion"; }
+function __EXT_NATIVE__sd_get_devices() { return -12; }
+function __EXT_NATIVE__sd_get_memory() { return -12; }
+function __EXT_NATIVE__sd_set_log_callback() { return -12; }
+function __EXT_NATIVE__sd_set_folders() { return -12; }
+function __EXT_NATIVE__sd_shutdown() { return 0; }
+function __EXT_NATIVE__sd_model_load() { return -12; }
+function __EXT_NATIVE__sd_model_free() { return -12; }
+function __EXT_NATIVE__sd_model_get_state() { return 0; }
+function __EXT_NATIVE__sd_model_get_info() { return -12; }
+function __EXT_NATIVE__sd_model_unload_weights() { return -12; }
+function __EXT_NATIVE__sd_estimate_memory() { return 0; }
+function __EXT_NATIVE__sd_generate() { return -12; }
+function __EXT_NATIVE__sd_job_cancel() { return -12; }
+function __EXT_NATIVE__sd_job_get_state() { return 0; }
+function __EXT_NATIVE__sd_job_get_progress() { return -12; }
+function __EXT_NATIVE__sd_job_read_preview() { return -12; }
+function __EXT_NATIVE__sd_get_job_count() { return 0; }
+function __EXT_NATIVE__sd_image_create() { return -12; }
+function __EXT_NATIVE__sd_image_free() { return -12; }
+function __EXT_NATIVE__sd_image_get_width() { return 0; }
+function __EXT_NATIVE__sd_image_get_height() { return 0; }
+function __EXT_NATIVE__sd_image_read() { return -12; }
+function __EXT_NATIVE__sd_image_resize() { return -12; }
+function __EXT_NATIVE__sd_image_remove_background() { return -12; }
+function __EXT_NATIVE__sd_image_save() { return -12; }
+function __EXT_NATIVE__sd_image_get_stats() { return -12; }
+function __EXT_NATIVE__sd_get_image_count() { return 0; }
+function __EXT_NATIVE__GMStableDiffusion_invocation_handler() { return 0; }
+function __EXT_NATIVE__GMStableDiffusion_queue_buffer() { return 0; }

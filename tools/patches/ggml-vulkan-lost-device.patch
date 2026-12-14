@@ -1,0 +1,29 @@
+After a card is lost (driver time-out), clean-up no longer waits for it: that wait threw inside destructors and ended the game.
+--- a/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -265,7 +265,11 @@
+     }
+     GGML_LOG_CONT("  total: %d ops, %.2f GFLOP\n", n_ops, total_flops / 1e9);
+ }
++// GMStableDiffusion: cards that were lost. Waiting for one again throws, often from a destructor, which ends the program
++static std::atomic<bool> ggml_vk_lost[GGML_VK_MAX_DEVICES];
++
+ void ggml_vk_print_device_lost_info(const vk_device& device) {
++    ggml_vk_lost[device->idx] = true;
+     ggml_vk_print_device_fault_info(device);
+     if (device->serialize_submissions && device->diag_cgraph != nullptr && device->diag_prev_start >= 0) {
+         GGML_LOG_ERROR("ggml_vulkan: device lost on %s, likely caused by previous submission (nodes %d to %d):\n",
+@@ -14239,6 +14243,13 @@
+ void ggml_vk_synchronize(ggml_backend_vk_context * ctx) {
+     VK_LOG_DEBUG("ggml_vk_synchronize()");
+ 
++    if (ggml_vk_lost[ctx->device->idx]) {
++        ctx->submit_pending = false;
++        ctx->almost_ready_fence_pending = false;
++        ctx->compute_ctx.reset();
++        return;
++    }
++
+     bool do_transfer = !ctx->compute_ctx.expired();
+ 
+     if (ggml_vk_submit_transfer_ctx(ctx)) {

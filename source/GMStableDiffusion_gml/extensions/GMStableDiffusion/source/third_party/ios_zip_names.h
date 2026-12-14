@@ -1,0 +1,33 @@
+// GameMaker's iOS runner has libzip, with functions of the same names: ours are renamed (third_party/CMakeLists.txt)
+#pragma once
+#define zip_close gmsd_zip_close
+#define zip_create gmsd_zip_create
+#define zip_entries_delete gmsd_zip_entries_delete
+#define zip_entries_total gmsd_zip_entries_total
+#define zip_entry_close gmsd_zip_entry_close
+#define zip_entry_comp_size gmsd_zip_entry_comp_size
+#define zip_entry_crc32 gmsd_zip_entry_crc32
+#define zip_entry_extract gmsd_zip_entry_extract
+#define zip_entry_fread gmsd_zip_entry_fread
+#define zip_entry_fwrite gmsd_zip_entry_fwrite
+#define zip_entry_index gmsd_zip_entry_index
+#define zip_entry_isdir gmsd_zip_entry_isdir
+#define zip_entry_name gmsd_zip_entry_name
+#define zip_entry_noallocread gmsd_zip_entry_noallocread
+#define zip_entry_open gmsd_zip_entry_open
+#define zip_entry_openbyindex gmsd_zip_entry_openbyindex
+#define zip_entry_opencasesensitive gmsd_zip_entry_opencasesensitive
+#define zip_entry_read gmsd_zip_entry_read
+#define zip_entry_size gmsd_zip_entry_size
+#define zip_entry_uncomp_size gmsd_zip_entry_uncomp_size
+#define zip_entry_write gmsd_zip_entry_write
+#define zip_extract gmsd_zip_extract
+#define zip_is64 gmsd_zip_is64
+#define zip_open gmsd_zip_open
+#define zip_openwitherror gmsd_zip_openwitherror
+#define zip_stream_close gmsd_zip_stream_close
+#define zip_stream_copy gmsd_zip_stream_copy
+#define zip_stream_extract gmsd_zip_stream_extract
+#define zip_stream_open gmsd_zip_stream_open
+#define zip_stream_openwitherror gmsd_zip_stream_openwitherror
+#define zip_strerror gmsd_zip_strerror

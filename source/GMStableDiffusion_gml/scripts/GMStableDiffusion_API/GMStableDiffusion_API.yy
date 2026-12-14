@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"GMStableDiffusion_API",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"GMStableDiffusion_API",
+  "parent":{
+    "name":"GMStableDiffusion",
+    "path":"folders/GMStableDiffusion.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}
