@@ -168,6 +168,11 @@ them, and puts the file where GameMaker looks for it:
 Only for Apple silicon: `bash tools/mac/build.sh arm64`. That is faster and gives a smaller file. If you build your game from Windows
 with a Mac over the network, copy the file into that same folder on the Windows computer.
 
+## Support
+
+GMStableDiffusion is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
+
 ## Licence
 
 GMStableDiffusion: free to use, also in games you sell. Your game's credits must say "Uses GMStableDiffusion by Kaguva Games". See [LICENSE](LICENSE).
