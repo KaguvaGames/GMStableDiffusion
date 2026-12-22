@@ -77,7 +77,20 @@ function sd_demo_models_folder()
 {
     var _f = environment_get_variable("GMSD_MODELS");
     // the test on an Android emulator: adb can write there, see docs/TESTING.md
-    if (GMSD_AUTOTEST && os_type == os_android) _f = "/sdcard/Android/data/com.kaguva.gmstablediffusion/files/models";
+    if (GMSD_AUTOTEST && os_type == os_android)
+    {
+        _f = "/sdcard/Android/data/com.kaguva.gmstablediffusion/files/models";
+        // a test app with the model inside (tools/windows/sd_apk.ps1 -Model): the library needs a real file, so it is copied out once
+        if (!file_exists(_f + "/sdxs-512-q8.gguf") && file_exists("sdxs-512-q8.gguf"))
+        {
+            _f = game_save_id + "models/";
+            if (!file_exists(_f + "sdxs-512-q8.gguf"))
+            {
+                var _b = buffer_load("sdxs-512-q8.gguf");
+                if (buffer_exists(_b)) { buffer_save(_b, _f + "sdxs-512-q8.gguf"); buffer_delete(_b); }
+            }
+        }
+    }
     if (_f == "") return game_save_id + "models/";
     var _last = string_char_at(_f, string_length(_f));
     return (_last == "/" || _last == "\\") ? _f : _f + "/";

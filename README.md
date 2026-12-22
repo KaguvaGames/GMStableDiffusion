@@ -103,6 +103,7 @@ One 512 x 512 picture, the model already loaded, seconds:
 | GeForce GTX 1050 2 GB (2016), Vulkan | 2.1 to 4.1 | 53 to 67 |
 | Intel HD Graphics 630, Vulkan | 30 | not tried |
 | Apple M1, processor only, 3 or 4 threads | 35 (256 x 256: 7) | not tried |
+| Pixel 9 (Tensor G4), processor only, 7 threads | 256 x 256: 4.9 | not tried |
 | Android 15 emulator on the M1, processor only, 3 threads | 256 x 256: 4 | not tried |
 | Intel Core i7-7700HQ (2017), processor only, 3 threads | 54 to 129 (256 x 256: 7 to 67) | not tried |
 
@@ -129,7 +130,7 @@ to notice it.
 | macOS 13+, Intel | processor | Built, never run |
 | Linux x64 | Vulkan, processor | Autotest passes on the processor, with SDXS. The Vulkan part has never met a real graphics card there |
 | iOS 15+ | Metal, processor | Autotest 87/0 on an iPhone 13 (iOS 27.2.1, 2026-12-13) with SDXS: a 512 x 512 picture in 4.7 s on Metal. Also passes in the simulator, on the processor |
-| Android arm64 | processor | Autotest passes on an Android 15 emulator with SDXS. No real phone yet |
+| Android arm64 | processor | Autotest 88/0 on a Pixel 9 (Android 17, 2026-12-22) with SDXS: a 256 x 256 picture in 4.9 s on 7 threads, no frame over 50 ms. Also passes on an Android 15 emulator |
 | HTML5 and the rest | no | `sd_is_supported()` is false and every call answers `SDError.Unsupported` |
 
 AMD cards, newer GeForce cards and Windows on ARM were not tried. **On phones** think twice: the app carries a model of 650 MB or more, needs

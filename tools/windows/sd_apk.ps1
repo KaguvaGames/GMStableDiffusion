@@ -1,4 +1,4 @@
-param([switch]$Autotest, [string]$Out = "D:\gmsd_build\android")
+param([switch]$Autotest, [string]$Out = "D:\gmsd_build\android", [string]$Model = "")
 # Builds the GMStableDiffusion demo APK on this laptop, from a COPY of the project (never the repo folder).
 #   powershell -ExecutionPolicy Bypass -File tools\windows\sd_apk.ps1
 # Output: <Out>\gmstablediffusion-<demo or autotest>-debugkey-<yyyyMMdd-HHmm>-<commit>.apk, a release build signed with Android's
@@ -25,6 +25,14 @@ New-Item -ItemType Directory -Force $src | Out-Null
 robocopy $project $src /E /XD third_party out /XF *.dll *.dylib /NFL /NDL /NJH /NJS /NP | Out-Null
 # the native library first: tools/android_build.sh
 if (-not (Test-Path "$src\extensions\GMStableDiffusion\AndroidSource\libs\arm64-v8a\libGMStableDiffusion.so")) { throw "Missing libGMStableDiffusion.so: run tools/android_build.sh first" }
+# -Model <sdxs-512-q8.gguf>: puts the model inside the app (651 MB more), for a phone nothing can be copied onto
+if ($Model) {
+    New-Item -ItemType Directory -Force "$src\datafiles" | Out-Null
+    Copy-Item $Model "$src\datafiles\sdxs-512-q8.gguf"
+    $y = "$src\GMStableDiffusion.yyp"; $t = [IO.File]::ReadAllText($y)
+    $t = $t.Replace('"IncludedFiles":[', '"IncludedFiles":[' + "`n" + '    {"$GMIncludedFile":"","%Name":"sdxs-512-q8.gguf","CopyToMask":-1,"filePath":"datafiles","name":"sdxs-512-q8.gguf","resourceType":"GMIncludedFile","resourceVersion":"2.0",},')
+    [IO.File]::WriteAllText($y, $t)
+}
 $kind = 'demo'
 $config = 'Default'
 if ($Autotest) { $kind = 'autotest'; $config = 'Autotest' }        # the Autotest configuration runs the tests by itself

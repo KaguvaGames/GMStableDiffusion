@@ -11,6 +11,7 @@ bash tools/mac/ios_sim.sh                                                 # iOS 
 bash tools/android_build.sh                                               # Android: the library (needs an NDK)
 powershell -ExecutionPolicy Bypass -File tools\windows\sd_apk.ps1 -Autotest     # Android: the app
 bash tools/mac/run_android.sh <apk> 1500 <folder>/sdxs-512-q8.gguf        # Android: run it on an emulator, on a Mac
+powershell -ExecutionPolicy Bypass -File tools\windows\sd_apk.ps1 -Autotest -Model <folder>\sdxs-512-q8.gguf   # a phone: the model inside the app
 ```
 
 The iOS simulator uses the processor: its pretended graphics chip crashes inside Apple's own Metal code. Real iPhones use Metal.
