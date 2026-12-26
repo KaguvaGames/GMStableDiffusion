@@ -12,6 +12,19 @@ the player's own computer: no server, no account, no Python, no cost per picture
 The game brings the model. **Before you ship one, read [docs/MODELS.md](docs/MODELS.md)**: what each model's licence allows in
 a commercial game.
 
+## When to use it
+
+**A good choice for:**
+
+- Games where players describe or sketch something and get a picture of it, with no server and no cost per picture.
+- Computers with a graphics card: a GTX 1050 made a 512 x 512 picture in 2 to 4 seconds with a one-step model.
+
+**Better with something else:**
+
+- Pictures that are the same for every player: make them beforehand and ship them as sprites, with no model to download.
+- Web games and most phone games: it doesn't run in a browser, and a phone app would carry a model of 650 MB or more.
+- Games for children, or prompts shown to other players: there is no content filter, so you would have to add one.
+
 ## Quick start
 
 Copy the extension `GMStableDiffusion`, the scripts `GMStableDiffusion_API` and `GMStableDiffusion_Tools`, and the
