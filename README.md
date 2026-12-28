@@ -3,6 +3,10 @@
 Make images inside a GameMaker game with [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp). Everything runs on
 the player's own computer: no server, no account, no Python, no cost per picture.
 
+![A sailing ship, painted by the model from the crayon drawing taped to it](docs/pictures/sketchbook.jpg)
+
+*The demo's sketchbook: the player's crayon drawing (bottom left) and what the model made of it, in 35 s on a Mac mini M1.*
+
 - **Text to image, image to image, inpainting**, seeds, steps, samplers, LoRAs, ControlNet, edges that repeat for textures.
 - **The game keeps drawing.** Loading and generating run on a worker thread, with progress, live previews and cancelling.
 - **The result is yours at once**: a sprite, a surface, a buffer or a PNG, with the plain background removed if you like.
@@ -151,9 +155,25 @@ over 1 GB of free memory, and Android works on the processor alone.
 
 ## The demo
 
-`source/GMStableDiffusion_gml`: **draw your own item**. Sketch a shape, pick what it should be, and the sketch becomes a painted
-item in your bag, without its background. `sd_image_remove_background` only knows plain
-backgrounds: ask for a white one in the prompt. A shadow or a gradient is partly left over. The Igor config `Autotest` runs the tests instead: [docs/TESTING.md](docs/TESTING.md).
+`source/GMStableDiffusion_gml` has two pages.
+
+**The sketchbook.** Draw something with crayons, say what it is, and the model paints it: the picture appears step by step, with the
+drawing taped to it. Six example drawings are included. It needs SD 1.5 with the LCM LoRA ([docs/MODELS.md](docs/MODELS.md)); with SDXS alone the
+model only follows the words.
+
+![Six paintings the demo's model made from crayon drawings](docs/pictures/paintings.jpg)
+
+- Each painting is 896 x 512, 10 steps at a strength of 0.64 to 0.72, and took 31 to 39 s on the Mac mini M1. The castle took 128 s on a GeForce GTX 1050 from 2016.
+- The seeds of the six examples were picked from three or four tries each. Other seeds give other paintings, some weaker: letters that
+  mean nothing, a second ship, a planet without its ring.
+- **Flat colours give flat paintings.** The demo puts a little grain over the drawing before the model gets it
+  (`sd_book_for_model`) and asks for an oil painting. Together they turned clip art into scenes; we didn't measure them apart.
+- **Strength decides who wins.** Around 0.6 the painting keeps the drawing's shapes, from 0.72 on the model starts to move things.
+
+**Draw your own item.** Sketch a shape, pick what it should be, and the sketch becomes an item in your bag, without its background.
+`sd_image_remove_background` only knows plain backgrounds: ask for a white one in the prompt. A shadow or a gradient is partly left over.
+
+The Igor config `Autotest` runs the tests instead, and `tools/mac/sd_show_mac.sh` films the sketchbook: [docs/TESTING.md](docs/TESTING.md).
 
 ## Not included
 

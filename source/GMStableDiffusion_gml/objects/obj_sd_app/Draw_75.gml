@@ -1,5 +1,5 @@
 /// The tour (autotest only): stage 1 starts when the tests are done
-if (stage == 0 || !instance_exists(obj_sd_draw)) exit;
+if (stage == 0 || !instance_exists(stage > 5 ? obj_sd_book : obj_sd_draw)) exit;
 var _t = (current_time - began) / 1000;
 switch (stage)
 {
@@ -25,7 +25,27 @@ switch (stage)
             file_text_write_string(_f, "TOUR done: " + string(array_length(obj_sd_draw.items)) + " items, " + obj_sd_draw.note);
             file_text_writeln(_f);
             file_text_close(_f);
-            stage = 6;
+            next();
+            room_goto(rm_sd_book);
+        }
+        break;
+    case 6:     // the sketchbook: the example draws itself, then the model paints it
+        if (_t > 4 && obj_sd_book.state != "loading")
+        {
+            screen_save("gmsd_autotest_book_drawing.png");
+            with (obj_sd_book) paint(scenes[0].words, scenes[0].seed);
+            next();
+        }
+        break;
+    case 7:
+        if ((obj_sd_book.state != "working" && obj_sd_book.now + 1 >= array_length(obj_sd_book.shots) && _t > 1) || _t > 600)
+        {
+            screen_save("gmsd_autotest_book_painting.png");
+            var _g = file_text_open_append("gmsd_autotest_log.txt");
+            file_text_write_string(_g, "SKETCHBOOK done: " + string(array_length(obj_sd_book.shots)) + " pictures, " + obj_sd_book.note);
+            file_text_writeln(_g);
+            file_text_close(_g);
+            stage = 100;
             game_end();
         }
         break;

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the GMStableDiffusion demo for macOS with Igor (VM) and runs its autotest in the logged-in desktop session.
 #     bash tools/mac/sd_run_mac.sh [work folder]
-# Builds libGMStableDiffusion.dylib first with build.sh, unless SKIP_BUILD=1. GMSD_MODELS = the folder of the model files.
+# Builds libGMStableDiffusion.dylib first with build.sh, unless SKIP_BUILD=1. BUILD_ONLY=1: no autotest run. GMSD_MODELS = the folder of the model files.
 # Igor then makes and signs the .app, which fails over SSH (the keychain is locked), but the game data
 # (assets/game.ios + the extension and included files) is done by then and the runner only needs that.
 set -u
@@ -22,12 +22,13 @@ echo "== igor ($(basename "$RT"))"
 (cd "$WORK" && "$IGOR" -j=8 "--project=$YYP" --config=Autotest "--rp=$RT" "--uf=$UF" "--cache=$WORK/cache" "--temp=$WORK/temp" \
     "--of=$BIN/game.ios" "--tf=$BIN/game.zip" -r=VM -- mac PackageZip > "$OUT/igor.log" 2>&1)
 DATA="$BIN/assets/game.ios"
-if [ ! -f "$DATA" ]; then echo "COMPILE FAILED"; grep -E "Error|error" "$OUT/igor.log" | head -20; tail -15 "$OUT/igor.log"; exit 1; fi
+if [ ! -f "$DATA" ] || grep -q "Error : gml_" "$OUT/igor.log"; then echo "COMPILE FAILED"; grep -E "Error|error" "$OUT/igor.log" | head -20; tail -15 "$OUT/igor.log"; exit 1; fi
 echo "build ok"
 # the runner looks for the extension and the included files beside its data file (Igor puts them in bin/, lower-case)
 cp "$BIN/assets/game.ios" "$BIN/game.ios"; DATA="$BIN/game.ios"
 ls "$BIN" | grep -E "dylib" | tr '\n' ' '; echo
 
+if [ "${BUILD_ONLY:-}" != "" ]; then exit 0; fi
 echo "== run"
 SAVE="$HOME/Library/Application Support/com.yoyogames.macyoyorunner"
 rm -f "$SAVE"/gmsd_autotest_*

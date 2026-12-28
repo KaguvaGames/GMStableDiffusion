@@ -16,6 +16,7 @@ part of this list**: each has its own licence, see [docs/MODELS.md](docs/MODELS.
 | [Oniguruma](https://github.com/kkos/oniguruma) 6.9.10 | Splitting prompts into words | BSD 2-Clause |
 | [Darts-clone](https://github.com/s-yata/darts-clone) | Word lists | BSD 3-Clause |
 | [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers), [SPIRV-Headers](https://github.com/KhronosGroup/SPIRV-Headers) | Building only | Apache 2.0 or MIT |
+| [Noto Sans](https://fonts.google.com/noto) | Only the demo: its letters (`fnt_sd`) | SIL Open Font License 1.1, [tools/assets/OFL.txt](tools/assets/OFL.txt) |
 | [GM-ExtensionCore](https://github.com/YoYoGames/GM-ExtensionCore) | The bridge to GameMaker | see its repository |
 
 Word lists of the text encoders (CLIP by OpenAI, MIT; T5 by Google and Qwen by Alibaba Cloud, Apache 2.0) come with

@@ -11,6 +11,8 @@
 #macro SD_COL_TEXT     make_colour_rgb(232, 236, 244)
 #macro SD_COL_DIM      make_colour_rgb(150, 160, 180)
 
+#macro SD_FONT 0.4      // the letters are 40 units high: scale 1 is 16
+
 // The Autotest configuration (Igor --config=Autotest) runs the checks at start-up
 #macro GMSD_AUTOTEST false
 #macro Autotest:GMSD_AUTOTEST true
@@ -28,11 +30,15 @@ function sd_demo_mx() { return device_mouse_x_to_gui(0); }
 function sd_demo_my() { return device_mouse_y_to_gui(0); }
 function sd_demo_in(_x, _y, _w, _h) { return point_in_rectangle(sd_demo_mx(), sd_demo_my(), _x, _y, _x + _w, _y + _h); }
 
-function sd_demo_text(_x, _y, _text, _colour = SD_COL_TEXT, _scale = 1, _halign = fa_left, _valign = fa_top)
+function sd_demo_text(_x, _y, _text, _colour = SD_COL_TEXT, _scale = 1, _halign = fa_left, _valign = fa_top, _alpha = 1)
 {
+    var _filter = gpu_get_texfilter();
+    gpu_set_texfilter(true);
+    draw_set_font(fnt_sd);
     draw_set_halign(_halign); draw_set_valign(_valign);
-    draw_text_transformed_colour(_x, _y, _text, _scale, _scale, 0, _colour, _colour, _colour, _colour, 1);
+    draw_text_transformed_colour(_x, _y, _text, _scale * SD_FONT, _scale * SD_FONT, 0, _colour, _colour, _colour, _colour, _alpha);
     draw_set_halign(fa_left); draw_set_valign(fa_top);
+    gpu_set_texfilter(_filter);
 }
 
 /// A button; true on the frame it is released over it
@@ -102,8 +108,8 @@ function sd_demo_find_models()
     var _f = sd_demo_models_folder(), _has = function(_path) { return sd_estimate_memory(_path, 64, 64) > 0; };
     var _all = [
         // only models that work in several steps can start from a drawing
-        { name: "SD 1.5 + LCM (6 steps)", file: "sd15-q8.gguf", lora: "lcm-lora-sd15.safetensors", steps: 6, cfg: 1.5, sampler: "lcm", from_drawing: true },
-        { name: "SDXS 512 (1 step)", file: "sdxs-512-q8.gguf", lora: "", steps: 1, cfg: 1, sampler: "euler", from_drawing: false },
+        { name: "SD 1.5 + LCM", file: "sd15-q8.gguf", lora: "lcm-lora-sd15.safetensors", steps: 6, cfg: 1.5, sampler: "lcm", from_drawing: true },
+        { name: "SDXS 512", file: "sdxs-512-q8.gguf", lora: "", steps: 1, cfg: 1, sampler: "euler", from_drawing: false },
     ];
     var _r = [];
     for (var _i = 0; _i < array_length(_all); _i++)

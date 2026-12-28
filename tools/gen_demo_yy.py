@@ -3,7 +3,7 @@
 import os, json, sys
 G = sys.argv[1]
 EV = {"Other_10": (7, 10), "Other_11": (7, 11), "Create_0": (0, 0), "Step_0": (3, 0), "Draw_64": (8, 64), "Other_3": (7, 3), "CleanUp_0": (12, 0), "Draw_0": (8, 0), "Draw_75": (8, 75), "Draw_77": (8, 77)}
-objs = { "obj_sd_app": True, "obj_sd_draw": False, "obj_sd_tests": False }
+objs = { "obj_sd_app": True, "obj_sd_book": False, "obj_sd_draw": False, "obj_sd_tests": False }
 for o, persistent in objs.items():
     d = os.path.join(G, "objects", o)
     evs = []
@@ -48,7 +48,7 @@ for o, persistent in objs.items():
 }''' % (o, "\n".join(evs), o, "true" if persistent else "false")
     open(os.path.join(d, o + ".yy"), "w", newline="\n").write(txt)
 
-rooms = { "rm_sd_draw": ["obj_sd_app", "obj_sd_draw"], "rm_sd_tests": ["obj_sd_tests"] }
+rooms = { "rm_sd_book": ["obj_sd_app", "obj_sd_book"], "rm_sd_draw": ["obj_sd_draw"], "rm_sd_tests": ["obj_sd_tests"] }
 view = '    {"hborder":32,"hport":720,"hspeed":-1,"hview":720,"inherit":false,"objectId":null,"vborder":32,"visible":false,"vspeed":-1,"wport":1280,"wview":1280,"xport":0,"xview":0,"yport":0,"yview":0,},'
 for r, insts in rooms.items():
     d = os.path.join(G, "rooms", r); os.makedirs(d, exist_ok=True)
@@ -108,7 +108,7 @@ for r, insts in rooms.items():
 }''' % (r, order, il, r, "\n".join([view] * 8))
     open(os.path.join(d, r + ".yy"), "w", newline="\n").write(txt)
 
-scripts = ["scr_sd_demo"]
+scripts = ["scr_sd_demo", "scr_sd_book"]
 for s in scripts:
     open(os.path.join(G, "scripts", s, s + ".yy"), "w", newline="\n").write('''{
   "$GMScript":"v1",
@@ -127,9 +127,22 @@ res = [("ExtensionCore", "extensions/ExtensionCore/ExtensionCore.yy"), ("GMStabl
 res += [(o, "objects/%s/%s.yy" % (o, o)) for o in objs]
 res += [(r, "rooms/%s/%s.yy" % (r, r)) for r in rooms]
 res += [(s, "scripts/%s/%s.yy" % (s, s)) for s in scripts]
+shaders, fonts = ["shd_sd_book"], ["fnt_sd"]        # the font: tools/make_fonts.py
+for s in shaders:
+    open(os.path.join(G, "shaders", s, s + ".yy"), "w", newline="\n").write('''{
+  "$GMShader":"",
+  "%%Name":"%s",
+  "name":"%s",
+  "parent":{"name":"Shaders","path":"folders/Demo/Shaders.yy",},
+  "resourceType":"GMShader",
+  "resourceVersion":"2.0",
+  "type":1,
+}''' % (s, s))
+res += [(s, "shaders/%s/%s.yy" % (s, s)) for s in shaders]
+res += [(f, "fonts/%s/%s.yy" % (f, f)) for f in fonts]
 inc = sorted(f for f in os.listdir(os.path.join(G, "datafiles"))) if os.path.isdir(os.path.join(G, "datafiles")) else []
 folders = [("ExtensionCore", "folders/ExtensionCore.yy"), ("GMStableDiffusion", "folders/GMStableDiffusion.yy"), ("Demo", "folders/Demo.yy"),
-           ("Objects", "folders/Demo/Objects.yy"), ("Rooms", "folders/Demo/Rooms.yy"), ("Scripts", "folders/Demo/Scripts.yy")]
+           ("Objects", "folders/Demo/Objects.yy"), ("Rooms", "folders/Demo/Rooms.yy"), ("Scripts", "folders/Demo/Scripts.yy"), ("Shaders", "folders/Demo/Shaders.yy"), ("Fonts", "folders/Demo/Fonts.yy")]
 yyp = '''{
   "$GMProject":"v1",
   "%%Name":"GMStableDiffusion",

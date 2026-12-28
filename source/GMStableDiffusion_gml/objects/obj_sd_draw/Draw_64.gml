@@ -3,7 +3,8 @@ draw_clear(SD_COL_BG);
 draw_set_colour(SD_COL_PANEL);
 draw_rectangle(0, 0, _gw, 52, false);
 sd_demo_text(20, 26, "Draw your own item", SD_COL_TEXT, 1.4, fa_left, fa_middle);
-sd_demo_text(_gw - 20, 26, string(fps) + " fps", SD_COL_DIM, 1, fa_right, fa_middle);
+sd_demo_text(_gw - 150, 26, string(fps) + " fps", SD_COL_DIM, 1, fa_right, fa_middle);
+if (sd_demo_button(_gw - 134, 8, 120, 36, "Sketchbook", false, state != "working")) { room_goto(rm_sd_book); exit; }
 
 if (state == "unsupported" || state == "missing")
 {
@@ -50,7 +51,8 @@ sd_demo_text(_wx, _y, "More words (just type)", SD_COL_DIM, 0.9);
 draw_set_colour(SD_COL_ROW);
 draw_rectangle(_wx, _y + 20, _wx + _ww, _y + 72, false);
 draw_set_colour(SD_COL_TEXT);
-draw_text_ext(_wx + 8, _y + 26, words + ((current_time div 500) mod 2 == 0 ? "|" : ""), 20, _ww - 16);
+draw_set_font(fnt_sd);
+draw_text_ext_transformed(_wx + 8, _y + 22, words + ((current_time div 500) mod 2 == 0 ? "|" : ""), 50, (_ww - 16) / SD_FONT, SD_FONT, SD_FONT, 0);
 _y += 88;
 sd_demo_text(_wx, _y, "Stay close to the drawing: " + string(round(keep * 100)) + "%", SD_COL_DIM, 0.9);
 draw_set_colour(SD_COL_ROW);
