@@ -204,11 +204,11 @@ with a Mac over the network, copy the file into that same folder on the Windows 
 
 ## Support
 
-GMStableDiffusion is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+GMStableDiffusion is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva
 on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
 
 ## Licence
 
-GMStableDiffusion: free to use, also in games you sell. Your game's credits must say "Uses GMStableDiffusion by Kaguva Games". See [LICENSE](LICENSE).
+GMStableDiffusion: free to use, also in games you sell. Your game's credits must say "Uses GMStableDiffusion by Kaguva". See [LICENSE](LICENSE).
 What the libraries contain: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Models have their own
 licences.
