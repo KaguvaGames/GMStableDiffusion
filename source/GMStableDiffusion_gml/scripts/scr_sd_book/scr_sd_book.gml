@@ -93,7 +93,8 @@ function sd_book_draw_dabs(_surface, _dabs, _from, _to)
 }
 
 /// The sheet: _now, and _next as far as it has come (0 .. 1). painted: is it a painting, or a drawing
-function sd_book_draw_sheet(_x, _y, _w, _h, _now, _now_painted, _next = -1, _next_painted = true, _come = 0, _glow = 1)
+/// _shade: how much darker the sheet is (0 .. 1), for lamp light on a desk
+function sd_book_draw_sheet(_x, _y, _w, _h, _now, _now_painted, _next = -1, _next_painted = true, _come = 0, _glow = 1, _shade = 0)
 {
     if (!surface_exists(_now)) return;
     if (!surface_exists(_next)) { _next = _now; _next_painted = _now_painted; _come = 0; }
@@ -102,6 +103,7 @@ function sd_book_draw_sheet(_x, _y, _w, _h, _now, _now_painted, _next = -1, _nex
     shader_set(shd_sd_book);
     texture_set_stage(_stage, surface_get_texture(_next));
     gpu_set_texfilter_ext(_stage, true);
+    shader_set_uniform_f(shader_get_uniform(shd_sd_book, "u_shape"), 9 * _w / max(1, _h), 9, _shade);
     shader_set_uniform_f(shader_get_uniform(shd_sd_book, "u_book"), _come, _now_painted ? 1 : 0, _next_painted ? 1 : 0, (_come > 0 && _come < 1) ? _glow * min(1, _come * 12, (1 - _come) * 6) : 0);
     draw_surface_stretched(_now, _x, _y, _w, _h);
     shader_reset();
@@ -192,11 +194,14 @@ function sd_book_for_model(_canvas, _grain = 0.4)
 }
 
 /// The film of the sketchbook, 30 pictures a second in the folder show. The model really paints each drawing; the film only leaves out
-/// the waiting, and says so. GMSD_SHOW=1: the film. GMSD_SHOW=pick: only the paintings, with GMSD_SEEDS seeds each, to choose from
+/// the waiting, and says so. GMSD_SHOW=1: the film. GMSD_SHOW=pick: only the paintings, with GMSD_SEEDS seeds each, to choose from.
+/// GMSD_SHOW=clean: for a promo video, with no words: 1920 x 1080, 60 pictures a second, in the folder gmsd_promo
 function SDBookFilm(_book) constructor
 {
     book = _book;
     pick = _book.show == "pick";
+    clean = _book.show == "clean";
+    rate = clean ? 2 : 1;           // pictures for each of the 30-a-second film
     seeds = max(1, real("0" + string_digits(environment_get_variable("GMSD_SEEDS"))));
     phase = "load";
     scene = 0;
@@ -213,7 +218,7 @@ function SDBookFilm(_book) constructor
     /// Draws one picture of the film
     static frame = function()
     {
-        var _gw = display_get_gui_width(), _gh = display_get_gui_height(), _k = _gw / 1280, _b = book, _n = array_length(_b.scenes);
+        var _gw = clean ? PROMO_W : display_get_gui_width(), _gh = clean ? PROMO_H : display_get_gui_height(), _k = _gw / 1280, _b = book, _n = array_length(_b.scenes);
         save = false;
         if (_b.state == "failed" || _b.state == "missing" || _b.state == "unsupported") { show_debug_message("film: " + string(_b.note)); game_end(); return; }
         switch (phase)
@@ -225,19 +230,19 @@ function SDBookFilm(_book) constructor
                 return;
 
             case "draw":        // the crayon draws, then the words are written
-                var _total = array_length(_b.dabs), _len = 60;
+                var _total = array_length(_b.dabs), _len = 60 * rate;
                 _b.draw_more(ceil(_total * min(1, (t + 1) / _len)) - _b.dab);
                 // the page comes from the right
-                var _slide = scene == 0 ? 0 : (1 - ease(t / 14)) * _gw;
+                var _slide = scene == 0 ? 0 : (1 - ease(t / (14 * rate))) * _gw;
                 if (_slide > 0) draw_sprite_stretched(done[scene - 1].page, 0, _slide - _gw, 0, _gw, _gh);
                 sd_book_draw_sheet(_slide, 0, _gw, _gh, _b.canvas, false);
                 if (_b.dab < _total) { var _d = _b.dabs[_b.dab - 1]; sd_book_draw_crayon(_slide + _d.x * _gw / BOOK_W, _d.y * _gh / BOOK_H, _d.colour, 1.5 * _k); }
-                var _words = _b.scenes[scene].words, _typed = (t - 20) / 42;
-                if (_typed > 0) sd_book_label(_gw / 2, _gh - 44 * _k, string_copy(_words, 1, ceil(string_length(_words) * min(1, _typed))), 1.35 * _k);
-                if (scene == 0) sd_book_label(_gw / 2, 44 * _k, "The player draws, and says what it is...", 1.7 * _k, ease(t / 10));
+                var _words = _b.scenes[scene].words, _typed = (t - 20 * rate) / (42 * rate);
+                if (_typed > 0 && !clean) sd_book_label(_gw / 2, _gh - 44 * _k, string_copy(_words, 1, ceil(string_length(_words) * min(1, _typed))), 1.35 * _k);
+                if (scene == 0 && !clean) sd_book_label(_gw / 2, 44 * _k, "The player draws, and says what it is...", 1.7 * _k, ease(t / 10));
                 save = true;
                 t++;
-                if (t >= 80) go("paint");
+                if (t >= 80 * rate) go("paint");
                 return;
 
             case "paint":       // the model works; no pictures are saved meanwhile
@@ -252,16 +257,19 @@ function SDBookFilm(_book) constructor
                 return;
 
             case "show":        // the pictures the model really sent on the way, one after the other
-                var _last = array_length(_b.shots) - 1, _wait = _b.now == -1 ? 28 : (_b.now + 1 == _last ? 20 : 7);
+                var _last = array_length(_b.shots) - 1, _wait = 7;
+                if (_b.now == -1) _wait = 28; else if (_b.now + 1 == _last) _wait = 20;
+                _wait *= rate;
                 if (_b.now < _last) { _b.come = ++t / _wait; if (_b.come >= 1) { _b.come = 0; _b.now++; t = 0; } }
                 else t++;
                 var _finished = _b.now >= _last;
                 sd_book_draw_sheet(0, 0, _gw, _gh, _b.now < 0 ? _b.canvas : _b.shots[_b.now], _b.now >= 0, _finished ? -1 : _b.shots[_b.now + 1], true, _b.come, _b.now < 0 ? 0.8 : 0.15);
-                if (_finished) sd_book_draw_photo(_b.canvas, 178 * _k - (1 - ease(t / 12)) * 380 * _k, _gh - 128 * _k, 270 * _k, 4);
-                if (!_finished) sd_book_label(_gw / 2, _gh - 44 * _k, "The model paints it, on this computer", 1.35 * _k);
+                if (_finished) sd_book_draw_photo(_b.canvas, 178 * _k - (1 - ease(t / (12 * rate))) * 380 * _k, _gh - 128 * _k, 270 * _k, 4);
+                if (clean) { }
+                else if (!_finished) sd_book_label(_gw / 2, _gh - 44 * _k, "The model paints it, on this computer", 1.35 * _k);
                 else sd_book_label(_gw - 290 * _k, _gh - 44 * _k, $"Really took {string_format(_b.seconds, 0, 0)} s on {_b.device}", 1.35 * _k, ease(t / 12));
                 save = true;
-                if (_finished && t >= 52)
+                if (_finished && t >= 52 * rate)
                 {
                     var _page = surface_create(_gw, _gh);
                     surface_set_target(_page);
@@ -277,10 +285,10 @@ function SDBookFilm(_book) constructor
             case "wall":        // all of them: the drawings, then over them the paintings
                 draw_clear(#1a1420);
                 gpu_set_texfilter(true);
-                var _w = 388 * _k, _h = _w * BOOK_H / BOOK_W, _gap = 20 * _k, _x0 = (_gw - _w * 3 - _gap * 2) / 2, _y0 = 184 * _k;
+                var _w = 388 * _k, _h = _w * BOOK_H / BOOK_W, _gap = 20 * _k, _x0 = (_gw - _w * 3 - _gap * 2) / 2, _y0 = (clean ? 140 : 184) * _k;
                 for (var _i = 0; _i < _n; _i++)
                 {
-                    var _x = _x0 + (_i mod 3) * (_w + _gap), _y = _y0 + (_i div 3) * (_h + _gap), _in = ease((t - 6 - _i * 3) / 12), _come = ease((t - 46 - _i * 9) / 20);
+                    var _x = _x0 + (_i mod 3) * (_w + _gap), _y = _y0 + (_i div 3) * (_h + _gap), _in = ease((t / rate - 6 - _i * 3) / 12), _come = ease((t / rate - 46 - _i * 9) / 20);
                     draw_set_alpha(_in);
                     draw_set_colour(#fffdf7);
                     draw_rectangle(_x - 5 * _k, _y - 5 * _k, _x + _w + 5 * _k, _y + _h + 5 * _k, false);
@@ -290,11 +298,11 @@ function SDBookFilm(_book) constructor
                     if (_come > 0 && _come < 1) { draw_set_colour(#ffd27a); draw_rectangle(_x + _w * _come - 2 * _k, _y, _x + _w * _come + 2 * _k, _y + _h, false); }
                 }
                 gpu_set_texfilter(false);
-                sd_demo_text(_gw / 2, 72 * _k, "GMStableDiffusion", #fff4dc, 3.2 * _k, fa_center, fa_middle);
-                sd_demo_text(_gw / 2, 128 * _k, "Pictures made inside a GameMaker game, without a server", #d9b98a, 1.6 * _k, fa_center, fa_middle);
+                if (!clean) sd_demo_text(_gw / 2, 72 * _k, "GMStableDiffusion", #fff4dc, 3.2 * _k, fa_center, fa_middle);
+                if (!clean) sd_demo_text(_gw / 2, 128 * _k, "Pictures made inside a GameMaker game, without a server", #d9b98a, 1.6 * _k, fa_center, fa_middle);
                 save = true;
                 t++;
-                if (t >= 180) { game_end(); go("over"); }
+                if (t >= 180 * rate) { game_end(); go("over"); }
                 return;
         }
     };
@@ -302,7 +310,9 @@ function SDBookFilm(_book) constructor
     static keep = function()
     {
         if (!save) return;
-        screen_save("show/" + string_replace_all(string_format(number, 4, 0), " ", "0") + ".png");
+        var _name = string_replace_all(string_format(number, 4, 0), " ", "0") + ".png";
+        if (clean) surface_save(book.film_surface, "gmsd_promo/book_" + _name);
+        else screen_save("show/" + _name);
         number++;
         save = false;
     };

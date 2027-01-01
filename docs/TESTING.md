@@ -43,3 +43,24 @@ there. Without `sdxs-512-q8.gguf` only the parts that need no model run. `sd15-q
 
 Found on the way, not the extension's doing: in GameMaker 2024.14.4.268's iOS simulator a `draw_rectangle` that comes right after a
 `draw_circle` is not drawn. A mask made that way is black and inpainting then changes nothing. Draw the rectangle first, or use a sprite.
+
+## Promo films
+
+The demo's room `rm_sd_promo` (button "Pages" in the sketchbook) has six pages on a lamp-lit desk, with no words on the screen:
+the same seed gives the same picture (dice), pictures used in a game (cards), several jobs at once and one called off (queue), the
+picture of every step of the model as it paints (forming), a level drawn with flat shapes painted in two worlds with its layout kept
+(photo: init_image), and a crayon marking part of the sky where a balloon is then painted (paint: mask_image).
+Keys 1 to 6 or the arrow keys change the page, SPACE or a tap plays it again with other seeds, ESCAPE goes back. The first three use
+SDXS when it is there (one step, about 0.7 s a picture on an M1); the other three need SD 1.5 + LCM (30 to 50 s a picture at 768 x 512
+on an M1) and TAESD for the pictures of the steps. A film of only those three loads only SD 1.5: two models at once leave too little
+memory on an 8 GB Mac. A picture refused for memory right after another big one is asked for again 3 s later.
+
+On the Mac, after `BUILD_ONLY=1 SKIP_BUILD=1 bash tools/mac/sd_run_mac.sh`:
+
+    GMSD_MODELS=<folder> bash tools/mac/sd_promo_mac.sh film dice+cards+queue    # 1920 x 1080 PNGs (and MP4s with FFMPEG), 60 a second
+    GMSD_MODELS=<folder> bash tools/mac/sd_promo_mac.sh film forming+photo+paint
+    GMSD_MODELS=<folder> bash tools/mac/sd_promo_mac.sh pick 6                   # the paintings only, 6 seeds each, to choose seeds
+    GMSD_MODELS=<folder> bash tools/mac/sd_promo_mac.sh book                     # the sketchbook without words (GMSD_SHOW=clean)
+
+A film is not recorded live: every saved picture is one step of 1/60 s, and while a page waits for a picture of the model its time stands
+still and nothing is saved. So the films leave out the waiting; the log (`promo: seed ... in ... s`) says how long each picture really took.

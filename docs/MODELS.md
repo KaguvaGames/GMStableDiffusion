@@ -23,6 +23,13 @@ pictures are simple and it follows long prompts badly, and it **cannot start fro
 so `init_image` is ignored at one step and more steps give mud. SD 1.5 with the LCM LoRA and the tiny decoder is clearly better and
 still quick on a graphics card. For image to image use this one: `strength = 0.5 .. 0.8`.
 
+**SDXS for trying things out, SD 1.5 + LCM for a game you sell.** SDXS's licence is openrail++, but its authors write on
+[IDKiro/sdxs-512-0.9](https://huggingface.co/IDKiro/sdxs-512-0.9) (read 2026-12-31) that this version was distilled from SD Turbo,
+whose page gives no licence and sends commercial users to Stability AI, and that they held back version 1.0 "to avoid some possible
+commercial and copyright risks". So it is not clear that SDXS is as free as its licence says. Use it to try the extension and on
+machines without a graphics card while you develop; for a game that is sold, we recommend Stable Diffusion 1.5 with the LCM LoRA and
+TAESD (CreativeML OpenRAIL-M: the licensor claims no rights in the pictures, section 6; the use rules of section 5 apply).
+
 ## What the licences allow in a commercial game
 
 | Licence | Models | Sell the game with it inside? | You have to |

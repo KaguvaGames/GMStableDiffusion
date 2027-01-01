@@ -33,7 +33,10 @@ a commercial game.
 
 Copy the extension `GMStableDiffusion`, the scripts `GMStableDiffusion_API` and `GMStableDiffusion_Tools`, and the
 GM-ExtensionCore resources into your project (or export them as a local package). Put a model in the included files or the
-save folder: [sdxs-512-q8.gguf](docs/MODELS.md) (651 MB) is the easiest start.
+save folder: [sdxs-512-q8.gguf](docs/MODELS.md) (651 MB) is the easiest start. It is for trying things out: SDXS was distilled
+from SD Turbo, and its authors held back the next version over "commercial and copyright risks"
+([its page](https://huggingface.co/IDKiro/sdxs-512-0.9)). For a game that you sell we recommend SD 1.5 with the LCM LoRA
+([docs/MODELS.md](docs/MODELS.md)).
 
 ```gml
 // Create

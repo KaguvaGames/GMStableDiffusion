@@ -1,6 +1,18 @@
 var _gw = display_get_gui_width(), _gh = display_get_gui_height();
 draw_clear(#1a1420);
-if (film != undefined) { film.frame(); exit; }
+if (film != undefined)
+{
+    if (!film.clean) { film.frame(); exit; }
+    // the clean film (no words): 1920 x 1080, in its own surface
+    if (!surface_exists(film_surface)) film_surface = surface_create(PROMO_W, PROMO_H);
+    surface_set_target(film_surface);
+    draw_clear(#1a1420);
+    film.frame();
+    surface_reset_target();
+    var _fk = min(_gw / PROMO_W, _gh / PROMO_H);
+    draw_surface_ext(film_surface, (_gw - PROMO_W * _fk) / 2, (_gh - PROMO_H * _fk) / 2, _fk, _fk, 0, c_white, 1);
+    exit;
+}
 
 var _k = min(_gw / 1280, _gh / 720), _w = 1280 * _k, _h = 720 * _k, _x = (_gw - _w) / 2, _y = (_gh - _h) / 2, _mx = sd_demo_mx(), _my = sd_demo_my();
 if (!surface_exists(canvas)) { new_canvas(); dab = 0; }
@@ -45,6 +57,7 @@ for (var _i = 0; _i < array_length(scenes); _i++)
     _bx += _bw + 8;
 }
 if (sd_demo_button(_gw - 124, 9, 110, 34, "Items", false, !_busy)) room_goto(rm_sd_draw);
+if (sd_demo_button(_gw - 356, 9, 108, 34, "Pages", false, !_busy)) room_goto(rm_sd_promo);
 if (sd_demo_button(_gw - 240, 9, 108, 34, "Clear", false, !_busy)) { forget_shots(); new_canvas(); dabs = []; dab = 0; strength = 0.66; grain = 0.35; }
 
 // ----- bottom: crayons, words, the button

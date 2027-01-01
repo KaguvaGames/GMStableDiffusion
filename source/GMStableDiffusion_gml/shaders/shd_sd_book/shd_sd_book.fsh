@@ -2,7 +2,8 @@
 precision highp float;
 varying vec2 v_uv;
 uniform sampler2D u_next;
-uniform vec4 u_book; // how away the next picture has come (0 .. 1), is this one a painting, is the next one, how bright the front is
+uniform vec4 u_book;
+uniform vec3 u_shape; // the sheet's size in grain cells (0: 16 x 9), how much darker it is (lamp light) // how away the next picture has come (0 .. 1), is this one a painting, is the next one, how bright the front is
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float grain(vec2 p)
@@ -27,11 +28,12 @@ vec3 on_paper(vec3 c, float painted, vec3 paper, float fine, float inside)
 
 void main()
 {
-    vec2 p = v_uv * vec2(16.0, 9.0);
+    vec2 cells = u_shape.x > 0.0 ? u_shape.xy : vec2(16.0, 9.0);
+    vec2 p = v_uv * cells;
     float fine = grain(p * 34.0) * 0.6 + grain(p * 13.0) * 0.4;
     float large = cloud(p * 1.2);
     vec3 paper = vec3(0.957, 0.929, 0.867) * (0.94 + 0.05 * fine + 0.03 * large);
-    vec2 q = min(v_uv, 1.0 - v_uv) * vec2(16.0, 9.0);
+    vec2 q = min(v_uv, 1.0 - v_uv) * cells;
     float inside = smoothstep(0.0, 0.05, min(q.x, q.y) - 0.06 - 0.20 * cloud(p * 1.9 + 5.0) - 0.05 * fine);
     float away = length((v_uv - 0.5) * vec2(1.15, 0.9)) * 1.1;
     float front = u_book.x * 1.25 - 0.62 * away - 0.45 * large;
@@ -41,5 +43,5 @@ void main()
     float glow = exp(-abs(front - 0.03) * 26.0);
     float spark = step(0.985, hash(floor(p * 26.0))) * exp(-abs(front + 0.03) * 12.0);
     vec3 c = mix(now, next, come) + (vec3(1.0, 0.66, 0.24) * glow + vec3(1.0, 0.9, 0.6) * spark * 1.6) * u_book.w;
-    gl_FragColor = vec4(c, 1.0);
+    gl_FragColor = vec4(c * (1.0 - u_shape.z), 1.0);
 }

@@ -128,6 +128,7 @@ paint = function(_words, _seed = -1)
     note = "Painting...";
 };
 
+film_surface = -1;
 film = show == "" ? undefined : new SDBookFilm(self);
 start_scene(0);
 if (state == "loading") load();
