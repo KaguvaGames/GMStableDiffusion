@@ -2,7 +2,7 @@
 
 The demo project runs its tests by itself when it is built with the Igor config `Autotest`. It writes `gmsd_autotest_log.txt` and
 some pictures (`gmsd_autotest_*.png`) to the save folder, then makes two items and a sketchbook painting in the demo, takes screenshots and
-ends. Last full runs with both models, 2026-12-28: 96/0 on the Mac mini M1 and on Windows with a GTX 1050.
+ends. Last full runs with both models, 2026-12-31: 96/0 on the Mac mini M1 and on Windows with a GTX 1050.
 
 `bash tools/mac/sd_show_mac.sh` films the sketchbook after `sd_run_mac.sh` has built it.
 
